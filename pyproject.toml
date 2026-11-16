@@ -1,0 +1,36 @@
+[project]
+name = "gsrender"
+version = "0.1.0"
+description = "Gaussian trajectory rendering with configurable grouping and culling"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.1",
+    "pillow>=11.0",
+]
+
+[project.optional-dependencies]
+# PyPI wheels. Works with the installed torch for CUDA 12 and CUDA 13.
+gsplat = ["gsplat>=1.5.3"]
+# 0.6.0 is published for cu130 and cu132 only, both built for torch 2.13.
+fvdb = [
+    "fvdb-core==0.6.0+pt213.cu130",
+    "fvdb-reality-capture==0.6.0",
+]
+
+[project.scripts]
+decode-lcc2 = "gsrender.cli.decode_lcc2:main"
+merge-mesh = "gsrender.cli.merge_mesh:main"
+render-trajectory = "gsrender.cli.render_trajectory:main"
+bench-sim = "gsrender.cli.bench_sim:main"
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+fvdb-core = { index = "fvdb" }
+
+[[tool.uv.index]]
+name = "fvdb"
+url = "https://d36m13axqqhiit.cloudfront.net/simple"
+explicit = true
