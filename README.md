@@ -2,7 +2,7 @@
 
 Gaussian rendering for a camera trajectory recorded in the scene-viewer. The reusable piece is the `gsrender` package. Scripts under `gsrender/cli` are thin entry points. Generated images and meshes go in `decoded/` (gitignored).
 
-Run commands from this directory so Python can import `gsrender`.
+`uv sync` installs this project into the environment. `import gsrender` and the `decode-lcc2`, `merge-mesh`, `render-trajectory`, and `bench-sim` commands then work from any directory.
 
 ## Layout
 
@@ -52,6 +52,34 @@ Each `CameraPack` is one instant: world-to-camera matrices, world positions, loo
 
 `FrustumCull` rebuilds when the heading turns by more than `pad_deg`. `CapsuleCull` rebuilds when a camera steps sideways out of the capsule.
 
+## Live simulation cameras
+
+Install `gsrender[gsplat]` in the simulator environment. The live API takes
+OpenCV world-to-camera Torch matrices and a shared pinhole matrix in pixels.
+Render outputs stay on the camera device. Pass an active-world mask to
+update only selected rows of the output buffer.
+
+```python
+from gsrender.live import LiveGaussianRenderer
+
+renderer = LiveGaussianRenderer("decoded/cloud.ply", rgb.device)
+renderer.render_rgb(views, intrinsics, near=0.05, far=8.0, out=rgb, active=due)
+```
+
+RGB is written to the caller's `uint8[N, H, W, 3]` buffer. Use
+`renderer.render(..., depth_out=depth)` for expected depth or pass both
+`rgb_out` and `depth_out` to render RGB-D in one pass. Depth is measured
+along the forward axis, stored in `float16` or `float32`, and set to zero
+where opacity falls below `min_alpha`. An optional `alpha_out` holds
+floating-point opacity per pixel. The renderer caches local
+Gaussian subsets by spatial cell and uses the caller's Torch CUDA stream.
+For small depth images, `tile_size=8` and `batch_size=128` can reduce capture
+time. Optional `temporal_culling=True` checks each active pose against a
+buffered frustum (0.5 m translation and 10° rotation) and reuses the visible
+voxels until the pose leaves those bounds. A teleport refreshes the affected
+camera on the same capture. The benefit depends on overlap among views in a cell.
+The fVDB extra retains its own PyTorch version constraints.
+
 ## Scripts
 
 ```sh
@@ -97,20 +125,19 @@ python -m gsrender.cli.render_trajectory --bench -n 64 \
 python -m gsrender.cli.render_trajectory --bench -n 64 --backend both --min-radius-2d 0 2 3
 ```
 
-The simulation benchmark was timed with fvdb-core 0.6. This project's venv may instead have the 0.5.1 wheel that matches torch 2.11. Use the interpreter that has the build you want to measure.
+The simulation benchmark was timed with fvdb-core 0.6 on torch 2.13.
 
 ## fvdb in this venv
 
-Torch here is **2.11 + CUDA 13.0**. Install the matching wheel, then the Python package with `--no-deps`, so pip does not replace torch or pull SAM2 / colmap:
+`fvdb-core` 0.6.0+pt213.cu130 is built for **torch 2.13 + CUDA 13.0**. Torch 2.15 does not export `c10::cuda::c10_cuda_check_implementation`, so `libfvdb.so` fails to load. Install that torch, the matching torchvision, then the fvdb wheel:
 
 ```sh
-uv pip install "fvdb-core==0.5.1+pt211.cu130" \
+uv pip install "torch==2.13.0" "torchvision==0.28.0"
+uv pip install "fvdb-core==0.6.0+pt213.cu130" \
   --extra-index-url https://d36m13axqqhiit.cloudfront.net/simple \
   --index-strategy unsafe-best-match
-uv pip install "fvdb-reality-capture==0.5.0" --no-deps
+uv pip install "fvdb-reality-capture==0.6.0" --no-deps
 ```
-
-`fvdb-reality-capture` 0.6 wants `fvdb-core>=0.6` (`pt210` wheels). Stay on 0.5.1 if torch must remain 2.11.
 
 ## Checks
 

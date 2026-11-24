@@ -242,7 +242,7 @@ class CapsuleCull:
         self.lateral = lateral
 
     def select(self, means, positions, forwards, velocity, views, grid, *, fov: float, frustum_pad: float, lateral: float):
-        del views, grid, fov, frustum_pad
+        del views, grid
         if velocity is None:
             return AabbCull(self.view_radius, self.slack).select(
                 means, positions, forwards, None, None, None, fov=fov, frustum_pad=frustum_pad, lateral=lateral

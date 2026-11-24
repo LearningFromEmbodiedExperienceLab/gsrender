@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -25,6 +27,56 @@ def _latest_json(folder: Path) -> Path:
     if not files:
         raise FileNotFoundError(f"no trajectory JSON in {folder}")
     return files[-1]
+
+
+def _cuda_toolkit_version(home: Path) -> tuple[int, ...]:
+    version_json = home / "version.json"
+    if version_json.is_file():
+        text = json.loads(version_json.read_text())["cuda"]["version"]
+    else:
+        version_txt = home / "version.txt"
+        if not version_txt.is_file():
+            return ()
+        text = version_txt.read_text().strip().split()[-1]
+    parts: list[int] = []
+    for piece in text.split("."):
+        digits = ""
+        for char in piece:
+            if not char.isdigit():
+                break
+            digits += char
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts)
+
+
+def prepare_gsplat_toolkit() -> None:
+    """Point CUDA_HOME at a toolkit that can JIT gsplat.
+
+    Torch falls back to ``/usr/local/cuda``. That tree is CUDA 11.7 here, and its
+    nvcc rejects ``-std=c++20`` and ``sm_120``. gsplat needs both for an RTX 5090.
+    CUDA 12.8 is the oldest toolkit with Blackwell.
+    """
+    if os.environ.get("CUDA_HOME") or os.environ.get("CUDA_PATH"):
+        return
+    minimum = (12, 8)
+    best: Path | None = None
+    best_version: tuple[int, ...] = ()
+    for home in Path("/usr/local").glob("cuda-*"):
+        if not (home / "bin" / "nvcc").is_file():
+            continue
+        found = _cuda_toolkit_version(home)
+        if found >= minimum and found > best_version:
+            best, best_version = home, found
+    if best is None:
+        raise SystemExit(
+            "gsplat needs nvcc from CUDA 12.8 or newer (C++20 and sm_120). "
+            "/usr/local/cuda is too old, and no /usr/local/cuda-* toolkit qualifies. "
+            "Install one or set CUDA_HOME."
+        )
+    os.environ["CUDA_HOME"] = str(best)
+    print(f"gsplat nvcc from {best} (CUDA {'.'.join(str(part) for part in best_version)})", file=sys.stderr)
 
 
 def ply_gsplat_tensors(ply: Path, device: torch.device) -> dict[str, torch.Tensor]:
@@ -65,19 +117,26 @@ class GsplatScene:
             }
         )
 
-    def render_images(self, world_to_camera, projection, width: int, height: int, near: float, far: float, sh_degree_to_use: int = 0, min_radius_2d: float = 0.0):
+    def render_images(
+        self, world_to_camera, projection, width: int, height: int,
+        near: float, far: float, sh_degree_to_use: int = 0,
+        min_radius_2d: float = 0.0, *, mode: str = "RGB", tile_size: int = 16,
+    ):
+        prepare_gsplat_toolkit()
         from gsplat import rasterization
 
-        if self.num_gaussians == 0 or int(world_to_camera.shape[0]) == 0:
-            rgb = world_to_camera.new_zeros(int(world_to_camera.shape[0]), height, width, 3)
-            alpha = rgb[..., :1]
-            return rgb, alpha
+        channels = {"RGB": 3, "ED": 1, "RGB+ED": 4}[mode]
+        if self.num_gaussians == 0 or world_to_camera.shape[0] == 0:
+            shape = (world_to_camera.shape[0], height, width)
+            return world_to_camera.new_zeros((*shape, channels)), world_to_camera.new_zeros((*shape, 1))
+        # gsplat 1.5.x validates this argument even in depth-only mode.
+        depth_only = mode == "ED"
         return rasterization(
             self.means,
             self.quats,
             self.scales,
             self.opacities,
-            self.colors,
+            self.opacities[:, None] if depth_only else self.colors,
             world_to_camera,
             projection,
             width,
@@ -85,9 +144,10 @@ class GsplatScene:
             near_plane=near,
             far_plane=far,
             radius_clip=min_radius_2d,
-            sh_degree=sh_degree_to_use if sh_degree_to_use >= 0 else 0,
+            sh_degree=None if depth_only else max(sh_degree_to_use, 0),
             packed=True,
-            render_mode="RGB",
+            render_mode=mode,
+            tile_size=tile_size,
         )[:2]
 
 
@@ -268,6 +328,7 @@ def bench_gsplat(
     repeats: int,
     radius_clip: float,
 ) -> dict:
+    prepare_gsplat_toolkit()
     from gsplat import rasterization
 
     w2c, k_t = _camera_tensors(views, k)
