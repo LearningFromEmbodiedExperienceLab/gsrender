@@ -1,9 +1,4 @@
-"""Merge XGRIDS LCC2 mesh chunks into one terrain mesh.
-
-The chunks live in ``render2/data/mesh/*.ply`` (Z-up, meters, origin at the
-LCC2 offset). The default export rotates them by −90° about X so they match
-the scene-viewer and the decoded Gaussian PLYs (Y-up).
-"""
+"""Merge triangle PLY chunks and write terrain meshes."""
 
 from __future__ import annotations
 
@@ -14,7 +9,6 @@ from pathlib import Path
 
 import numpy as np
 
-from gsrender.paths import DEFAULT_LCC2, DEFAULT_MESH_DIR
 FACE_DTYPE = np.dtype([("n", "u1"), ("i0", "<i4"), ("i1", "<i4"), ("i2", "<i4")], align=False)
 
 
@@ -187,11 +181,11 @@ def write_metadata(path: Path, payload: dict) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mesh-dir", type=Path, default=DEFAULT_MESH_DIR, help="directory of meshSplit PLY chunks")
-    parser.add_argument("--lcc2", type=Path, default=DEFAULT_LCC2, help="index used for the UTM offset")
+    parser.add_argument("--mesh-dir", type=Path, required=True, help="directory of meshSplit PLY chunks")
+    parser.add_argument("--lcc2", type=Path, default=None, help="index used for the UTM offset")
     parser.add_argument("--out", type=Path, default=Path("decoded/terrain.ply"), help="output mesh path")
     parser.add_argument("--format", choices=("ply", "stl", "obj"), default="ply")
-    parser.add_argument("--z-up", action="store_true", help="keep native Z-up instead of the viewer's Y-up")
+    parser.add_argument("--y-up", action="store_true", help="export in Y-up")
     parser.add_argument(
         "--weld",
         type=float,
@@ -207,8 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     if not paths:
         raise SystemExit(f"no PLY chunks in {args.mesh_dir}")
     print(f"merge {len(paths)} chunks from {args.mesh_dir}", file=sys.stderr)
-    vertices, faces = merge_chunks(paths, y_up=not args.z_up, weld=args.weld)
-    frame = "Z-up" if args.z_up else "Y-up"
+    vertices, faces = merge_chunks(paths, y_up=args.y_up, weld=args.weld)
+    frame = "Y-up" if args.y_up else "Z-up"
     comment = f"XGRIDS terrain {frame} meters"
     out = args.out
     if args.format == "stl" and out.suffix.lower() == ".ply":
@@ -224,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     bounds_min = vertices.min(axis=0).tolist()
     bounds_max = vertices.max(axis=0).tolist()
     meta = {
-        "coordinateSystem": "z-up" if args.z_up else "y-up",
+        "coordinateSystem": "y-up" if args.y_up else "z-up",
         "units": "meters",
         "vertices": int(vertices.shape[0]),
         "triangles": int(faces.shape[0]),
@@ -235,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         "mesh": str(out),
         **load_georef(args.lcc2),
     }
-    if not args.z_up:
+    if args.y_up:
         meta["zUpFromYUp"] = "x, -z, y"
         meta["utm"] = "z-up local + zUpOffset; z-up local is (x, -z, y) of this mesh"
     meta_path = out.with_suffix(".json")

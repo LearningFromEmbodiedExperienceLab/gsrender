@@ -7,10 +7,10 @@ import sys
 import numpy as np
 import torch
 
-from gsrender.cameras import load_trajectory, pinhole_matrix, poses_for_video, sample_random_poses
+from gsrender.cameras import camera_to_world, load_trajectory, pinhole_matrix, poses_for_video, sample_random_poses
 from gsrender.render import (
     DEFAULT_BENCH_RADII,
-    _latest_json,
+    GsplatScene,
     _print_bench_row,
     bench_batch,
     bench_gsplat,
@@ -25,11 +25,21 @@ from gsrender.render import (
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if not torch.cuda.is_available():
-        raise SystemExit("CUDA is required for fvdb rendering")
-    from gsrender.paths import DEFAULT_TRAJ_DIR
-
-    traj_path = args.trajectory or _latest_json(DEFAULT_TRAJ_DIR)
+        raise SystemExit("CUDA is required for rendering")
+    traj_path = args.trajectory
     trajectory = load_trajectory(traj_path)
+    y_from_z = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], dtype=np.float32)
+    if args.scene is not None:
+        from gsrender.scene import SceneBundle
+
+        scene = SceneBundle.load(args.scene)
+        args.ply = scene.render_cloud
+        if args.ply is None or args.ply.suffix.lower() != ".ply":
+            raise SystemExit("Scene needs a renderCloud PLY")
+        transform = np.asarray(scene.world_from_source)
+        source_to_viewer = y_from_z @ camera_to_world(transform[:3], transform[3:]).astype(np.float32)
+    else:
+        source_to_viewer = y_from_z if args.ply_up == "z" else np.eye(4, dtype=np.float32)
     fov = float(trajectory["fov"])
     near = float(trajectory["near"])
     far = float(trajectory["far"])
@@ -38,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.bench:
         size = max(1, args.bench_size)
         views, _times = sample_random_poses(trajectory, max(1, args.n_cameras), np.random.default_rng(args.seed))
+        views = views @ source_to_viewer
         k = pinhole_matrix(size, size, fov)
         radii = args.min_radius_2d if args.min_radius_2d is not None else list(DEFAULT_BENCH_RADII)
         n_gaussians = None
@@ -64,10 +75,17 @@ def main(argv: list[str] | None = None) -> int:
                 del tensors
             torch.cuda.empty_cache()
         return 0
-    splats = gaussians_to_fvdb(args.ply, torch.device("cuda"))
+    if args.backend == "both":
+        raise SystemExit("--backend both requires --bench")
+    device = torch.device("cuda")
+    if args.backend == "gsplat":
+        splats = GsplatScene(ply_gsplat_tensors(args.ply, device))
+    else:
+        splats = gaussians_to_fvdb(args.ply, device)
     n_gaussians = int(splats.means.shape[0])
     min_radius_2d = 0.0 if args.min_radius_2d is None else args.min_radius_2d[0]
     views, _times = poses_for_video(trajectory, args.fps, args.speed)
+    views = views @ source_to_viewer
     k = pinhole_matrix(args.width, args.height, fov)
     print(f"{views.shape[0]} frames @ {args.fps} fps ×{args.speed}  {n_gaussians} gaussians", file=sys.stderr)
     frames = render_batches(splats, views, k, args.width, args.height, near, far, max(1, args.batch), min_radius_2d)

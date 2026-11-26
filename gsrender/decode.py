@@ -10,7 +10,6 @@ from gsrender.lcc2 import Lcc2Index, load_lcc2, lod_summary, ranges_for_lod
 from gsrender.ply import write_ply
 from gsrender.sog import Gaussians, concat_gaussians, decode_sog, rotate_z_up_to_y_up, slice_gaussians
 
-from gsrender.paths import DEFAULT_LCC2
 
 
 def decode_lod(
@@ -50,12 +49,12 @@ def print_lods(index: Lcc2Index) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lcc2", type=Path, default=DEFAULT_LCC2, help="path to the .lcc2 index")
+    parser.add_argument("--lcc2", type=Path, required=True, help="path to the .lcc2 index")
     parser.add_argument("--lod", type=int, default=None, help="LOD to export; 0 is finest, highest is coarsest")
     parser.add_argument("--out", type=Path, default=None, help="output .ply path")
     parser.add_argument("--list", action="store_true", help="print LOD sizes and exit")
     parser.add_argument("--environment", action="store_true", help="append the environment SOG")
-    parser.add_argument("--z-up", action="store_true", help="keep native Z-up instead of the viewer's Y-up")
+    parser.add_argument("--y-up", action="store_true", help="export in Y-up")
     return parser
 
 
@@ -68,10 +67,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         print("pass --lod N to write a PLY (start with the coarsest LOD for SuperSplat)", file=sys.stderr)
         return 2
-    gaussians = decode_lod(index, args.lod, include_environment=args.environment, y_up=not args.z_up)
+    gaussians = decode_lod(index, args.lod, include_environment=args.environment, y_up=args.y_up)
     out = args.out or Path("decoded") / f"{args.lcc2.stem}-lod{args.lod}.ply"
     write_ply(out, gaussians)
-    frame = "Z-up" if args.z_up else "Y-up"
+    frame = "Y-up" if args.y_up else "Z-up"
     print(f"wrote {out}  ({gaussians.means.shape[0]:,} gaussians, {frame})")
     return 0
 

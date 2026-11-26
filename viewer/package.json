@@ -1,0 +1,21 @@
+{
+  "name": "gsrender-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node tests/controls.test.mjs && node tests/scene-server.test.mjs && node tests/depth.test.mjs && node tests/gpu.test.mjs && node tests/trajectory.test.mjs && node tests/trajectory-server.test.mjs && node tests/video.test.mjs && node tests/video-server.test.mjs && node tests/mesh-tube.test.mjs && node tests/mesh-specks.test.mjs && node tests/waypoints.test.mjs"
+  },
+  "dependencies": {
+    "gaussian-splat-lite": "1.10.2",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.186.0",
+    "typescript": "5.7.3",
+    "vite": "6.4.4"
+  }
+}

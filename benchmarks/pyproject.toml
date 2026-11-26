@@ -1,0 +1,20 @@
+[project]
+name = "gsrender-fvdb-benchmark"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "gsrender[gsplat]",
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    "fvdb-core==0.6.0+pt213.cu130",
+    "fvdb-reality-capture==0.6.0",
+]
+
+[tool.uv.sources]
+gsrender = { path = "..", editable = true }
+fvdb-core = { index = "fvdb" }
+
+[[tool.uv.index]]
+name = "fvdb"
+url = "https://d36m13axqqhiit.cloudfront.net/simple"
+explicit = true

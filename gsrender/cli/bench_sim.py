@@ -15,7 +15,6 @@ import numpy as np
 from gsrender.cameras import load_trajectory, pinhole_matrix, poses_at_times
 from gsrender.culling import cull_strategy
 from gsrender.grouping import GapGrouping, PackPlacement, ScatteredPlacement, SingleGrouping
-from gsrender.paths import DEFAULT_PLY, DEFAULT_TRAJ
 from gsrender.pipeline import CameraPack, RenderPipeline, RenderSettings
 from gsrender.render import GsplatScene, gaussians_to_fvdb, ply_gsplat_tensors, save_mp4
 from gsrender.viz.topdown import write_topdown_html
@@ -25,8 +24,8 @@ SWEEP_COUNTS = (8, 16, 32, 64, 128)
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ply", type=Path, default=DEFAULT_PLY)
-    parser.add_argument("--trajectory", type=Path, default=DEFAULT_TRAJ)
+    parser.add_argument("--ply", type=Path, required=True)
+    parser.add_argument("--trajectory", type=Path, required=True)
     parser.add_argument("-n", "--n-cameras", type=int, default=8)
     parser.add_argument("--sweep", action="store_true", help="try N = 8,16,32,64,128 and stop when cull OOMs")
     parser.add_argument("--steps", type=int, default=100)
@@ -49,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--video", type=Path, default=None, help="mp4 of the first camera")
     parser.add_argument("--video-size", type=int, default=640)
     parser.add_argument("--no-compare", action="store_true", help="skip the full-cloud timing that the cull is compared against")
-    parser.add_argument("--backend", choices=("fvdb", "gsplat", "both"), default="fvdb")
+    parser.add_argument("--backend", choices=("fvdb", "gsplat", "both"), default="gsplat")
     return parser
 
 

@@ -18,6 +18,16 @@ def load_trajectory(path: Path) -> dict:
     samples = data.get("samples") or []
     if len(samples) < 2:
         raise ValueError("Trajectory needs at least two samples")
+    times = np.asarray([sample["t"] for sample in samples], dtype=float)
+    positions = np.asarray([sample["T"] for sample in samples], dtype=float)
+    rotations = np.asarray([sample["R"] for sample in samples], dtype=float)
+    if (
+        not np.isfinite(times).all() or times[0] != 0 or np.any(np.diff(times) <= 0)
+        or positions.shape != (len(samples), 3) or not np.isfinite(positions).all()
+        or rotations.shape != (len(samples), 4)
+        or not np.allclose(np.linalg.norm(rotations, axis=1), 1, atol=1e-5)
+    ):
+        raise ValueError("Invalid camera trajectory samples")
     return data
 
 

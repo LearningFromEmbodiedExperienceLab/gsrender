@@ -13,20 +13,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from gsrender.cameras import load_trajectory, pinhole_matrix, poses_for_video, sample_random_poses
-from gsrender.paths import DEFAULT_LOD7, DEFAULT_TRAJ_DIR
 from gsrender.ply import read_ply
 
-DEFAULT_PLY = DEFAULT_LOD7
-DEFAULT_TRAJ = DEFAULT_TRAJ_DIR
 DEFAULT_BENCH_RADII = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
-
-
-def _latest_json(folder: Path) -> Path:
-    files = sorted(folder.glob("*.json"))
-    if not files:
-        raise FileNotFoundError(f"no trajectory JSON in {folder}")
-    return files[-1]
 
 
 def _cuda_toolkit_version(home: Path) -> tuple[int, ...]:
@@ -247,14 +236,17 @@ def render_batches(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ply", type=Path, default=DEFAULT_PLY, help="decoded 3DGS PLY (Y-up)")
-    parser.add_argument("--trajectory", type=Path, default=None, help="viewer camera-trajectory JSON")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--ply", type=Path, help="3DGS PLY")
+    inputs.add_argument("--scene", type=Path, help="scene.json manifest")
+    parser.add_argument("--trajectory", type=Path, required=True, help="viewer camera-trajectory JSON")
+    parser.add_argument("--ply-up", choices=("z", "y"), default="z")
     parser.add_argument("--fps", type=float, default=30)
     parser.add_argument("--speed", type=float, default=1.0, help="path time multiplier; 1 is realtime")
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--batch", type=int, default=1, help="cameras per CUDA call")
-    parser.add_argument("--out", type=Path, default=Path("decoded/fvdb-trajectory.mp4"))
+    parser.add_argument("--out", type=Path, default=Path("trajectory.mp4"))
     parser.add_argument("--bench", action="store_true", help="time a single batched render of N random cameras")
     parser.add_argument("-n", "--n-cameras", type=int, default=64, help="random cameras along the trajectory (bench)")
     parser.add_argument("--bench-size", type=int, default=192, help="square resolution for --bench")
@@ -271,7 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--backend",
         choices=("fvdb", "gsplat", "both"),
-        default="fvdb",
+        default="gsplat",
         help="bench renderer; gsplat uses rasterization() (PyPI 1.5.3, not HiGS)",
     )
     return parser

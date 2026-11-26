@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Local scene viewer</title></head>
+<body>
+<main id="viewport" aria-label="3D scene"></main>
+<aside>
+  <div class="eyebrow">LOCAL 3DGS VIEWER</div><h1>Hong Kong · ATEC</h1>
+  <p id="backend-status" class="mono">Selecting GPU…</p>
+  <details><summary>GPU diagnostics</summary><pre id="gpu-diagnostics"></pre></details>
+  <p id="status" role="status">Starting renderer…</p>
+  <div class="actions"><button id="enter" disabled>Enter scene</button><button id="overview" disabled>Overview</button></div>
+  <button id="fly" disabled>Start flying · click to look</button>
+  <div class="traj">
+    <div class="actions"><button id="record" disabled>Record</button><button id="waypoints" disabled>Waypoints</button><button id="play" disabled>Play</button></div>
+    <label>Eye height <output id="eye-height-value">1.6 m</output><input id="eye-height" type="range" min="0" max="10" step="0.1" value="1.6"></label>
+    <label>Saved takes<select id="traj-files" disabled><option value="">No saved takes</option></select></label>
+    <label>Name<input id="traj-name" type="text" spellcheck="false" autocomplete="off" placeholder="take-name" disabled></label>
+    <div class="actions"><button id="traj-save" disabled>Save</button><button id="traj-load" disabled>Load</button><button id="traj-clear" disabled>Clear</button></div>
+    <label>Replay <output id="traj-time">0.0 / 0.0 s</output><input id="traj-scrub" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
+    <div class="mesh-controls"><label><input id="show-path" type="checkbox" checked> Show path</label></div>
+    <label>Video FPS<select id="video-fps" disabled><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></label>
+    <label>Video speed <output id="video-speed-value">1.00×</output><input id="video-speed" type="range" min="0.25" max="4" step="0.05" value="1" disabled></label>
+    <button id="video-record" disabled>Record RGB video</button>
+    <p id="traj-status" class="mono" role="status">No trajectory</p>
+  </div>
+  <label>View<select id="view"><option value="rgb">RGB</option><option value="nearest">Nearest splat depth</option><option value="weighted">Weighted splat depth</option><option value="compare">Compare depths · side by side</option></select></label>
+  <div id="depth-options" hidden>
+    <div class="depth-range"><label>Near<input id="depth-near" type="number" min="0" max="9999" step="0.5" value="0.5"></label><label>Far<input id="depth-far" type="number" min="0.01" max="10000" step="5" value="50"></label></div>
+    <label>Minimum coverage <output id="coverage-value">5%</output><input id="coverage" type="range" min="0" max="1" step="0.01" value="0.05"></label>
+    <p class="help">Bright = near · dark = far · purple = missing / low coverage. Depth along the camera axis, in scene units. Meshes are excluded.</p>
+  </div>
+  <p id="depth-status" class="mono" role="status"></p>
+  <label>Movement speed <output id="speed-value">5</output> units/s<input id="speed" type="range" min="0.5" max="100" step="0.5" value="5"></label>
+  <label>Detail budget<select id="budget"><option value="1000000">1 million</option><option value="2000000" selected>2 million</option><option value="3000000">3 million</option><option value="5000000">5 million</option></select></label>
+  <div class="mesh-controls"><label><input id="meshes" type="checkbox"> Show meshes</label><label><input id="wireframe" type="checkbox" checked> Wireframe</label></div>
+  <label>Line width <output id="line-width-value">3 px</output><input id="line-width" type="range" min="1" max="12" step="0.5" value="3"></label>
+  <label>Tube radius <output id="tube-radius-value">8 m</output><input id="tube-radius" type="range" min="1" max="40" step="0.5" value="8"></label>
+  <label>Above path <output id="above-value">8 m</output><input id="above" type="range" min="0" max="8" step="0.1" value="8"></label>
+  <label>Simplify edge <output id="edge-value">0.10 m</output><input id="edge" type="range" min="0" max="0.5" step="0.01" value="0.1"></label>
+  <div class="mesh-controls"><label><input id="drop-specks" type="checkbox"> Drop specks</label><label>Min triangles<input id="speck-min" type="number" min="2" max="100000" step="1" value="50"></label></div>
+  <div class="actions tube-actions"><button id="tube-preview" type="button" disabled>Tube preview</button><button id="tube-clear" type="button" disabled>Full mesh</button><button id="save-mesh" type="button" disabled>Save mesh</button></div>
+  <p id="mesh-status" class="mono" role="status">Meshes load when enabled.</p>
+  <p class="help">Tube preview keeps triangles inside the radius of the take. Above path, at most the radius, drops mesh higher than that above the path. Drop specks removes small pieces, then Simplify edge merges the rest onto a grid. The preview shows that result. Save mesh writes it as a Y-up PLY named with the take, radius, height clamp, speck size, and edge.</p>
+  <p class="help"><b>W A S D</b> move · <b>Q / E</b> down / up<br><b>Shift</b> faster · <b>Esc</b> release mouse<br><b>R</b> record · <b>P</b> play path<br><b>Waypoints</b> then click the mesh to place the path<br>Click the scene to look around. Scroll to change speed.<br>Right-drag to look without capturing the mouse.</p>
+  <p id="stats" class="mono"></p><p id="position" class="mono"></p>
+  <p class="local">Takes, videos, and terrain exports are saved in the scene’s capture directory.</p>
+</aside>
+<div id="reticle" hidden>+</div><div id="hint">Click the scene to fly · WASD to move</div>
+<div id="rec-indicator" hidden>REC</div>
+<div id="comparison-labels" hidden><span>Nearest splat depth</span><span>Weighted splat depth</span></div>
+<script type="module" src="/src/main.ts"></script>
+</body></html>

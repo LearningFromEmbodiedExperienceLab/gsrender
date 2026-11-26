@@ -10,3 +10,5 @@ wheels/
 .venv
 decoded/
 uv.lock
+viewer/node_modules/
+viewer/dist/

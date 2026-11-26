@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from gsrender.cameras import camera_to_world, load_trajectory, opengl_forward, world_to_camera_cv
+from gsrender.cameras import camera_to_world, opengl_forward, world_to_camera_cv
 from gsrender.culling import (
     MeanGrid,
     capsule_ends,
@@ -19,7 +19,6 @@ from gsrender.culling import (
     wedge_aabb,
 )
 from gsrender.grouping import GapGrouping, PackPlacement, ScatteredPlacement, group_by_gap, pack_offsets, scattered_offsets
-from gsrender.paths import DEFAULT_TRAJ
 from gsrender.viz.topdown import write_topdown_html
 
 
@@ -128,7 +127,10 @@ class CullTests(unittest.TestCase):
         self.assertLess(triangle[1, 0], 0.0)
 
     def test_topdown_html_contains_frustums(self):
-        trajectory = load_trajectory(DEFAULT_TRAJ)
+        trajectory = {"samples": [
+            {"t": 0.0, "T": [0, 0, 0], "R": [0, 0, 0, 1]},
+            {"t": 1.0, "T": [0, 0, -1], "R": [0, 0, 0, 1]},
+        ], "fov": 65.0}
         offsets = pack_offsets(4, 1.0, np.random.default_rng(0))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "top.html"
